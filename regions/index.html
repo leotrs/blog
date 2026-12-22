@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regions</title>
+<meta name="description" content="Regions: an endless island logic puzzle on an organic cell map. Fill islands so each holds one number equal to its size, keep the sea connected, and let every sea cell touch an island.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F4F1F8,#1B1925);--card:light-dark(#FFFFFF,#262333);--ink:light-dark(#2D2A3E,#EEEAF6);--muted:light-dark(#625D78,#B1AAC6);--line:light-dark(#D6D0E2,#4A4560);--node:light-dark(#FFFFFF,#2E2B3D);--nodeS:light-dark(#BDB5CE,#6A6482);--fill:#EE9A84;--fillD:#D9775F;--teal:light-dark(#7DBDB2,#6FB3A8);--tealI:light-dark(#2F7268,#9ADBCF);--okbg:light-dark(#E6F3F0,#22403C);--mark:light-dark(#A69FB8,#8F88A6);--markbg:light-dark(#EFEBF5,#24212F);--seg:light-dark(#E9E4F0,#2E2B3D);--hint:#8F7FE0;--bad:#D9544F;--gap:light-dark(#E7E2EF,#1F1C29);--cell:light-dark(#FFFFFF,#302C40);--lead:light-dark(#3B3650,#0E0C15);--blue:#8E9BE3;--blueD:#6E7BCB;--green:#9CCB7E;--greenD:#76A85A;--rcell:light-dark(#FFFFFF,#3D3854);--rmark:light-dark(#D6CFE4,#16141E);--rgap:light-dark(#B9B1CB,#0D0B12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--hint);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{position:relative;height:100vh;height:100dvh;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}
+.head{display:flex;align-items:center;gap:6px}
+.info{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 8px;font-size:13px;color:var(--muted);white-space:nowrap}
+.pz{display:flex;gap:8px;align-items:baseline;min-width:0;overflow:hidden}
+.pz b{font:700 16px 'Space Grotesk',sans-serif;color:var(--ink)}
+#label{overflow:hidden;text-overflow:ellipsis}
+.ttl{flex:1;margin:0;padding-left:10px;font:700 24px/1 'Space Grotesk',sans-serif;color:var(--ink)}
+.tabs{flex:1;display:flex;background:var(--seg);border-radius:999px;padding:3px}
+.tabs button{flex:1;height:38px;border:0;border-radius:999px;background:transparent;font-weight:500;color:var(--muted);font-size:15px}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(45,42,62,.14)}
+.solved{display:flex;align-items:center;gap:4px;font-weight:600;color:var(--tealI)}
+.board{position:relative;flex:1;min-height:0;background:var(--card);border-radius:20px;box-shadow:0 1px 2px rgba(45,42,62,.06),0 8px 24px rgba(45,42,62,.07);overflow:hidden}
+.app.m-regions .board{background:transparent;box-shadow:none}
+.board svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.prog{position:absolute;left:0;right:0;bottom:0;height:3px;pointer-events:none}
+.prog i{display:block;height:100%;width:0;background:var(--teal);transition:width .3s}
+.tr-right{display:flex;align-items:center;gap:8px}
+.help{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--seg);font:700 18px 'Space Grotesk',sans-serif;color:var(--muted)}
+.toast{position:absolute;z-index:5;left:8px;right:8px;top:8px;display:flex;align-items:center;gap:10px;background:var(--card);color:var(--ink);border-radius:14px;padding:8px 8px 8px 14px;font-size:14px;line-height:1.35;box-shadow:0 2px 12px rgba(45,42,62,.18);opacity:0;transform:translateY(-8px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:none;pointer-events:auto;cursor:pointer}
+.toast span{flex:1}
+.toast i{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;color:var(--muted);font-size:16px}
+.bar{display:flex;align-items:center;gap:8px}
+.legend{flex:1;display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;padding-left:6px}
+.legend .lg{display:flex}.legend .ar{font-size:18px;line-height:1;color:var(--nodeS)}
+.legend .tx{margin-left:8px}
+.trying{flex:1;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--hint)}
+.trying[hidden]{display:none}
+.trying button{flex:1}
+.trying button{height:48px;border:0;border-radius:999px;padding:0 16px;font-weight:600;font-size:15px;background:var(--card)}
+.trying #keep{background:var(--hint);color:#fff}
+.app.guessing .legend,.app.guessing #tryB{display:none}
+.nd.tr .b{stroke:var(--hint);stroke-dasharray:4 3;stroke-width:2.2}
+.rc.tr{fill-opacity:.55}
+.rd.tr{fill:var(--hint)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--fill);border:1.5px solid var(--fillD)}
+.round{width:50px;height:50px;flex:none;border:0;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center}
+.round:disabled{opacity:.45;cursor:default}
+.win{display:none;background:var(--card);border-radius:18px;padding:5px 5px 5px 16px;align-items:center;gap:12px;min-height:50px}
+.win.show{display:flex;animation:rise .45s cubic-bezier(.2,.9,.3,1.2)}
+.app.done .bar{display:none}
+@keyframes rise{from{transform:translateY(24px);opacity:0}}
+.win div{flex:1}
+.win b{display:block;font:700 17px/1.2 'Space Grotesk',sans-serif}
+.win span{font-size:13px;color:var(--muted)}
+.win button{height:48px;border:0;border-radius:999px;padding:0 20px;background:var(--ink);color:var(--bg);font-weight:600;font-size:15px}
+.ln{fill:none;stroke:var(--line);stroke-width:2.6;stroke-linecap:round;transition:stroke .25s}
+.ln.ok{stroke:var(--teal);stroke-width:3.4}
+.ln.hint{stroke:var(--hint);stroke-width:4.2}
+.hub{fill:var(--markbg);stroke:var(--line);stroke-width:1.6}
+.nd .b{fill:var(--node);stroke:var(--nodeS);stroke-width:1.6;transition:fill .12s}
+.nd .g{fill:#fff;opacity:0}
+.nd .x{fill:none;stroke:var(--mark);stroke-width:2.2;stroke-linecap:round;opacity:0}
+.nd.f .b{fill:var(--fill);stroke:var(--fillD)}
+.nd.f .g,.nd.u .g{opacity:.45}
+.nd.u .b{fill:var(--blue);stroke:var(--blueD)}
+.nd.m .b{fill:var(--markbg);stroke:var(--line)}
+.nd.m .x{opacity:1}
+.nd.hint .b,.nd.wrong .b{stroke-width:4;animation:pulse 1s ease-in-out 3}
+.nd.hint .b{stroke:var(--hint)}.nd.wrong .b{stroke:var(--bad)}
+.cl circle{cursor:default}
+.cl circle,.cl rect{fill:var(--card);stroke:var(--line);stroke-width:1.5;transition:fill .25s,stroke .25s}
+.cl text,.rt{font:600 15px 'Space Grotesk',sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.cl.ok circle,.cl.ok rect{fill:var(--okbg);stroke:var(--teal)}
+.cl.ok text{fill:var(--tealI)}
+.cl circle.c1{fill:var(--fill);stroke:var(--fillD)}.cl text.c1{fill:#5A2618}
+.cl circle.c2{fill:var(--blue);stroke:var(--blueD)}.cl text.c2{fill:#1E2559}
+.cl.ok circle.c1,.cl.ok circle.c2{fill-opacity:.4;stroke:var(--teal);stroke-width:2.5}
+.cl.ok text.c1,.cl.ok text.c2{opacity:.7}
+.cl.hint circle,.cl.hint rect{stroke:var(--hint);stroke-width:3}
+.rc{fill:var(--rcell);stroke:var(--rgap);stroke-width:3.2;stroke-linejoin:round;transition:fill .15s}
+.rc.f{fill:var(--fill)}.rc.u{fill:var(--blue)}.rc.gr{fill:var(--green)}.rc.m{fill:var(--rmark)}
+.rt.onb{fill:#1E2559}.rt.ong{fill:#1F3D14}
+.rcst{font:600 11px 'Space Grotesk',sans-serif;fill:#5A2618;opacity:.8;text-anchor:middle;dominant-baseline:central;pointer-events:none}.rcst.ok{fill:#2E625B;opacity:1}.rcst.over{fill:#7A1410;opacity:1}.won .rcst{opacity:0}
+.rt.over{fill:var(--bad)}.rt.on.over{fill:#7A1410}.rt.on{fill:#5A2618}.rt.ok{fill:var(--tealI);font-weight:500}.rt.on.ok{fill:#2E625B}
+.rd{fill:var(--mark);opacity:0}.rd.m{opacity:1}
+.pw{fill:var(--bad);opacity:0;pointer-events:none;transition:opacity .2s}.pw.on{opacity:1}
+.won .pw{opacity:0}
+.gw{fill:none;stroke:var(--mark);stroke-width:2;stroke-linecap:round;pointer-events:none}.won .gw{opacity:0}
+.rc.g{fill:var(--rmark)}
+.ol{fill:none;stroke-width:3.4;stroke-linejoin:round;pointer-events:none;animation:pulse 1s ease-in-out 3}
+.ol.hint{stroke:var(--hint)}.ol.wrong{stroke:var(--bad)}
+.won .rt,.won .rd{opacity:0;transition:opacity .6s}
+.won .rc{stroke:var(--lead);transition:fill .7s ease var(--d),stroke .5s}
+.won .bgr{fill:var(--lead);transition:fill .5s}
+.won .nd.f .b,.won .nd.u .b{animation:glow .7s var(--d) both}
+@keyframes pulse{50%{stroke-opacity:.35}}
+@keyframes pop{0%{fill:var(--fill)}40%{fill:#F7C3B4}100%{fill:var(--fill)}}
+@keyframes glow{0%{stroke-width:1.6}40%{stroke-width:7;stroke:var(--teal)}100%{stroke-width:1.6}}
+</style>
+<main class="app" id="app">
+  <div class="head">
+    <h1 class="ttl">Regions</h1>
+    <button class="help" id="help" aria-label="How to play">?</button><button class="help" id="reset" aria-label="Reset board"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+  </div>
+  <div class="info"><span class="pz"><b id="num">No. 1</b><span id="label">Web · 37 beads</span></span><span class="solved"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span id="solved">0 solved</span></span></div>
+  <div class="toast" id="msg" role="status"></div>
+  <div class="board" id="board">
+    <svg id="svg" role="img" aria-label="Puzzle board"></svg>
+    <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+  </div>
+  <div class="win" id="win" aria-live="polite"><div><b id="winT">Solved</b><span id="winS"></span></div><button id="next">Next puzzle</button></div>
+  <div class="bar">
+    <div class="legend" id="legend" aria-label="Tapping cycles through the bead states">
+    </div>
+    <div class="trying" id="trying" hidden><button id="keep">Keep guess</button><button id="revert">Revert</button></div>
+    <button class="round" id="tryB" aria-label="Try a guess (you can revert it)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></button>
+    <button class="round" id="undo" aria-label="Undo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="round" id="hintB" aria-label="Hint"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg></button>
+  </div>
+</main>
+<script src="core.js"></script>
+<script>
+{
+const D = self.Deduce;
+const NS = 'http://www.w3.org/2000/svg';
+const KEY = 'regions.v1';
+const MODES = {
+  threads: { name: 'Threads', rule: 'Clues are runs of beads in order from the numbered end, in their colour. Same-colour runs need a gap.' },
+  regions: { name: 'Regions', rule: 'One number per island, counting down; tap a 0 to seal it. Sea connects, and every sea cell touches an island.' }
+};
+const $ = id => document.getElementById(id);
+// curveball boards (every 4th Regions board) explain their twist
+const CURVE = {
+  colours: 'Curveball: coral and blue islands. Same colours can’t touch, different colours can. Tap cycles coral, blue, sea.',
+  colours3: 'Curveball: coral, blue and green islands. Same colours can’t touch, different colours can. Tap cycles all three, then sea.',
+  compact: 'Curveball: every cell of an island touches its number.',
+  coast: 'Curveball: the small ~number is how many sea cells the finished island touches.'
+};
+const svg = $('svg');
+let S, P, cells, undo = [], drag = null, won = false, msgTimer = 0, snap = null, snapUndo = 0, lastDiag = '';
+const cache = new Map();
+let els = {};
+
+function fresh() { return { gen: 16, mode: 'regions', m: { threads: { n: 1, cells: null, solved: 0 }, regions: { n: 1, cells: null, solved: 0 } } }; }
+function valid(s) { return s && s.m && ['threads', 'regions'].every(k => s.m[k] && s.m[k].n >= 1); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function puzzle(k, n) {
+  const key = k + ':' + n;
+  if (!cache.has(key)) cache.set(key, D.generate(k, n));
+  return cache.get(key);
+}
+// prepare upcoming puzzles in a background thread when the browser allows it
+let worker = null;
+try {
+  worker = new Worker('worker.js');
+  worker.onmessage = e => { const { kind, n, P: Q } = e.data; if (Q && !cache.has(kind + ':' + n)) cache.set(kind + ':' + n, Q); };
+  worker.onerror = () => { worker = null; };
+} catch (e) { worker = null; }
+function warm(k, n) {
+  if (cache.has(k + ':' + n)) return;
+  if (worker) worker.postMessage({ kind: k, n });
+  else setTimeout(() => puzzle(k, n), 400);
+}
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const a in attrs) e.setAttribute(a, attrs[a]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const DOT = (fill, stroke, x) => `<span class="lg"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>${x ? '<path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="var(--mark)" stroke-width="1.6" stroke-linecap="round"/>' : ''}</svg></span>`;
+function legend(k) {
+  const dots = [DOT('var(--node)', 'var(--nodeS)'), DOT('var(--fill)', 'var(--fillD)')];
+  if (k === 'threads' || isCol()) dots.push(DOT('var(--blue)', 'var(--blueD)'));
+  if (isCol() && P.ncol === 3) dots.push(DOT('var(--green)', 'var(--greenD)'));
+  dots.push(DOT('var(--markbg)', 'var(--line)', true));
+  $('legend').innerHTML = dots.join('<span class="ar">›</span>');
+}
+function openMode(k) {
+  $('app').classList.toggle('m-regions', k === 'regions');
+  S.mode = k;
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.mode === k);
+  const st = S.m[k];
+  P = puzzle(k, st.n);
+  legend(k);
+  if (!Array.isArray(st.cells) || st.cells.length !== P.cellCount) st.cells = new Array(P.cellCount).fill(0);
+  cells = st.cells;
+  if (P.kind === 'regions') { for (let c = 0; c < P.N; c++) if (P.num[c]) cells[c] = isCol() ? P.col[c] : 1; for (const g of P.given || []) cells[g] = markVal(); }
+  undo = []; won = false; drag = null; endTry();
+  $('win').classList.remove('show');
+  $('app').classList.remove('done');
+  $('label').textContent = P.label;
+  $('num').textContent = 'No. ' + st.n;
+  $('solved').textContent = st.solved + ' solved';
+  hideMsg();
+  const fresh0 = !st.cells.some((v, i) => v && !locked(i));
+  if (P.variant && fresh0) setMsg(CURVE[P.variant]);
+  else if (st.n === 1 && fresh0) setMsg(MODES[k].rule);
+  build();
+  update(true);
+  save();
+  // warm the next puzzle in the background
+  warm(k, st.n + 1);
+}
+
+function build() {
+  svg.textContent = '';
+  svg.classList.remove('won');
+  els = { nodes: [], lines: [], clues: [], cells: [], texts: [], dots: [], coastT: [] };
+  if (P.kind === 'regions') return buildRegions();
+  const pad = 16;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const grow = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
+  P.nodes.forEach(n => grow(n.x, n.y, P.nodeR + 4));
+  P.lines.forEach(L => { (L.badges || []).forEach(b => grow(b.x, b.y, 13)); if (L.pill) grow(L.pill.x, L.pill.y, 24); });
+  svg.setAttribute('viewBox', `${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const gl = el('g', {}, svg), gn = el('g', {}, svg), gc = el('g', {}, svg);
+  P.lines.forEach((L, li) => {
+    els.lines[li] = L.cyclic ? el('circle', { class: 'ln', cx: 0, cy: 0, r: L.ringR }, gl) : el('path', { class: 'ln', d: L.path }, gl);
+    const g = el('g', { class: 'cl' }, gc);
+    if (L.badges) L.badges.forEach(b => { const col = b.v[1] ? 'c' + b.v[1] : ''; el('circle', { class: col, cx: b.x.toFixed(1), cy: b.y.toFixed(1), r: 11 }, g); el('text', { class: col, x: b.x.toFixed(1), y: b.y.toFixed(1) }, g).textContent = b.v[0]; });
+    if (L.pill) {
+      const w = 9 * L.pill.text.length + 14;
+      el('rect', { x: (L.pill.x - w / 2).toFixed(1), y: (L.pill.y - 12).toFixed(1), width: w, height: 24, rx: 12 }, g);
+      el('text', { x: L.pill.x.toFixed(1), y: L.pill.y.toFixed(1) }, g).textContent = L.pill.text;
+    }
+    els.clues[li] = g;
+  });
+  const r = P.nodeR, d = r * 0.34;
+  let maxd = 1; P.nodes.forEach(n => maxd = Math.max(maxd, Math.hypot(n.x, n.y)));
+  P.nodes.forEach((n, i) => {
+    const g = el('g', { class: 'nd', transform: `translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`, style: `--d:${(Math.hypot(n.x, n.y) / maxd * 0.45).toFixed(2)}s` }, gn);
+    el('circle', { class: 'b', r }, g);
+    el('circle', { class: 'g', r: (r * 0.28).toFixed(1), cx: (-r * 0.3).toFixed(1), cy: (-r * 0.3).toFixed(1) }, g);
+    el('path', { class: 'x', d: `M${-d},${-d}L${d},${d}M${d},${-d}L${-d},${d}` }, g);
+    els.nodes[i] = g;
+  });
+}
+
+function buildRegions() {
+  svg.setAttribute('viewBox', `-1.6 -1.6 ${P.W + 3.2} ${P.H + 3.2}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  el('rect', { class: 'bgr', x: -1.6, y: -1.6, width: P.W + 3.2, height: P.H + 3.2, rx: 14, fill: 'var(--rgap)' }, svg);
+  const gc = el('g', {}, svg), gt = el('g', {}, svg);
+  const cx = P.W / 2, cy = P.H / 2, maxd = Math.hypot(cx, cy);
+  P.cells.forEach((c, i) => {
+    const d = 'M' + c.poly.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+    els.cells[i] = el('path', { class: 'rc', d, style: `--d:${(Math.hypot(c.c[0] - cx, c.c[1] - cy) / maxd * 0.5).toFixed(2)}s` }, gc);
+    if (P.num[i]) {
+      const t = el('text', { class: 'rt', x: c.c[0].toFixed(1), y: (c.c[1] - (P.coast ? 5 : 0)).toFixed(1) }, gt); t.textContent = P.num[i]; els.texts[i] = t;
+      // coastline boards: how many sea cells the finished island touches
+      if (P.coast) { els.coastT[i] = el('text', { class: 'rcst', x: c.c[0].toFixed(1), y: (c.c[1] + 10).toFixed(1) }, gt); els.coastT[i].textContent = '~' + P.coast[i]; }
+    }
+    else if (!(P.given || []).includes(i)) els.dots[i] = el('circle', { class: 'rd', cx: c.c[0].toFixed(1), cy: c.c[1].toFixed(1), r: 2.6 }, gt);
+  });
+  // a red dot where three cells meet and all are marked sea (not allowed)
+  els.pools = P.cells.map(c => el('circle', { class: 'pw', cx: c.c[0].toFixed(1), cy: c.c[1].toFixed(1), r: 6 }, gt));
+  // given sea cells are fixed: drawn darker with a small wave
+  for (const g of P.given || []) el('path', { class: 'gw', d: `M${(P.cells[g].c[0] - 7).toFixed(1)},${P.cells[g].c[1].toFixed(1)} q3.5,-4 7,0 t7,0` }, gt);
+}
+
+function update(initial) {
+  const tent = i => snap && cells[i] !== snap[i];
+  let ok = 0, total = 0, done = -1;
+  if (P.kind === 'regions') {
+    cells.forEach((v, i) => {
+      const mv = markVal();
+      els.cells[i].setAttribute('class', 'rc' + (v === mv ? ' m' : v === 1 ? ' f' : v === 2 ? ' u' : v === 3 ? ' gr' : '') + (tent(i) ? ' tr' : ''));
+      if (els.dots[i]) els.dots[i].setAttribute('class', 'rd' + (v === markVal() ? ' m' : '') + (tent(i) ? ' tr' : ''));
+    });
+    // each number counts down the cells its island still needs
+    const { compOf, comps } = islandsNow();
+    const seaCell = c => !landColour(cells[c]);
+    for (let c = 0; c < P.N; c++) {
+      if (!P.num[c]) continue;
+      total++;
+      const K = comps[compOf[c]];
+      const left = P.num[c] - K.size, clash = K.clues.length > 1;
+      const far = P.radius && K.cells.some(x => !D.ballOf(P, c).has(x));
+      let coastOk = true;
+      if (P.coast) {
+        const nb = new Set(); for (const x of K.cells) for (const d of P.adj[x]) if (seaCell(d)) nb.add(d);
+        coastOk = nb.size === P.coast[c];
+        els.coastT[c].setAttribute('class', 'rcst' + (left === 0 && !clash ? (coastOk ? ' ok' : ' over') : ''));
+      }
+      const good = left === 0 && !clash && !far && coastOk;
+      if (good) ok++;
+      els.texts[c].textContent = clash || far ? '!' : left < 0 ? '−' + (-left) : left;
+      els.texts[c].setAttribute('class', 'rt on' + (isCol() && P.col[c] === 2 ? ' onb' : isCol() && P.col[c] === 3 ? ' ong' : '') + (good ? ' ok' : '') + (left < 0 || clash || far ? ' over' : ''));
+    }
+    const bad = new Set(), MV = markVal();
+    for (let c = 0; c < P.N; c++) if (cells[c] === MV && P.adj[c].every(d => cells[d] === MV)) bad.add(c);
+    const valid = ok === total && (isCol() ? D.checkColour(P, cells.map(v => landColour(v))) : D.checkIslands(P, cells.map(v => (v === 1 ? 1 : 0))));
+    if (ok === total && !valid) {
+      // every number is done but the board breaks another rule: show where
+      const problems = [];
+      const orphans = comps.filter(K => !K.clues.length);
+      if (orphans.length) { orphans.forEach(K => K.cells.forEach(c => bad.add(c))); problems.push('an island has no number'); }
+      // the sea (every cell that isn't land) must be one connected body
+      const seaId = new Int32Array(P.N).fill(-1), pockets = [];
+      for (let s = 0; s < P.N; s++) {
+        if (!seaCell(s) || seaId[s] >= 0) continue;
+        const q = [s]; seaId[s] = pockets.length;
+        for (let i = 0; i < q.length; i++) for (const d of P.adj[q[i]]) if (seaCell(d) && seaId[d] < 0) { seaId[d] = pockets.length; q.push(d); }
+        pockets.push(q);
+      }
+      if (pockets.length > 1) {
+        pockets.sort((a, b) => b.length - a.length).slice(1).forEach(q => q.forEach(c => bad.add(c)));
+        problems.push('the sea is split');
+      }
+      const ocean = [];
+      for (let c = 0; c < P.N; c++) if (seaCell(c) && P.adj[c].every(seaCell)) { ocean.push(c); bad.add(c); }
+      if (ocean.length) problems.push('a sea cell touches no island');
+      const key = problems.join('|');
+      if (key && key !== lastDiag) { lastDiag = key; setMsg('Not yet: ' + problems[0] + '.', true); }
+    } else {
+      lastDiag = '';
+    }
+    for (let c = 0; c < P.N; c++) els.pools[c].classList.toggle('on', bad.has(c));
+    if (valid && !won) win(initial);
+    if (ok === total && !valid) ok = total - 1;
+  } else {
+    cells.forEach((v, i) => {
+      const e = els.nodes[i];
+      e.classList.toggle('f', v === 1); e.classList.toggle('u', v === 2); e.classList.toggle('m', v === 3); e.classList.toggle('tr', !!tent(i));
+    });
+    P.lines.forEach((L, li) => {
+      total++;
+      const good = D.clueKey(D.lineClue(L, cells)) === D.clueKey(L.clue);
+      if (good) ok++;
+      els.lines[li].classList.toggle('ok', good);
+      els.clues[li].classList.toggle('ok', good);
+    });
+  }
+  $('prog').style.width = (100 * (ok === total ? total : done >= 0 ? done : ok) / total).toFixed(1) + '%';
+  $('undo').disabled = !undo.length;
+  if (P.kind !== 'regions' && ok === total && !won) win(initial);
+}
+
+function win(initial) {
+  won = true;
+  endTry();
+  hideMsg();
+  clearHint();
+  const st = S.m[S.mode];
+  if (st.wonN !== st.n) { st.solved++; st.wonN = st.n; }
+  $('solved').textContent = st.solved + ' solved';
+  svg.classList.add('won');
+  if (P.kind === 'regions') stainedGlass();
+  $('winT').textContent = 'Solved';
+  $('winS').textContent = P.kind === 'regions' ? 'Every island is complete.' : 'Every thread is settled.';
+  setTimeout(() => { $('win').classList.add('show'); $('app').classList.add('done'); }, initial ? 0 : 650);
+  save();
+}
+
+// On a solved Regions board each island of filled cells lights up in its own
+// jewel colour, and the empty cells become pale glass in a few soft tints.
+const JEWELS = ['#EE9A84', '#E9B65E', '#7DBDB2', '#8E9BE3', '#C792D9', '#E68FB2', '#9DC97C', '#6FB0D8'];
+const GLASS = { light: ['#F3EFF8', '#E9E3F2', '#EEF4F3', '#F6EFEA'], dark: ['#3A3550', '#332F47', '#2F3D44', '#3D3443'] };
+function shade(hex, t) {
+  // t > 0 mixes toward white, t < 0 toward black
+  const n = parseInt(hex.slice(1), 16), m = t > 0 ? 255 : 0, a = Math.abs(t);
+  const ch = s => Math.round(((n >> s) & 255) * (1 - a) + m * a);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+function stainedGlass() {
+  const n = P.cells.length, comp = new Array(n).fill(-1);
+  const nb = i => P.clues[i].nb;
+  let k = 0;
+  for (let s = 0; s < n; s++) {
+    const kc = landColour(cells[s]);
+    if (!kc || comp[s] >= 0) continue;
+    const stack = [s]; comp[s] = k;
+    while (stack.length) { const i = stack.pop(); for (const j of nb(i)) if (landColour(cells[j]) === kc && comp[j] < 0) { comp[j] = k; stack.push(j); } }
+    k++;
+  }
+  // every island gets its own colour
+  const rng = D.RNG(D.hashStr('glass:' + P.n)), start = Math.floor(rng() * JEWELS.length);
+  const colour = Array.from({ length: k }, (_, c) => (start + c * 3) % JEWELS.length);
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  const glass = GLASS[dark ? 'dark' : 'light'];
+  for (let i = 0; i < n; i++) {
+    els.cells[i].style.fill = comp[i] >= 0 ? shade(JEWELS[colour[comp[i]]], (rng() - 0.5) * 0.22) : glass[Math.floor(rng() * glass.length)];
+  }
+}
+
+function next() {
+  const st = S.m[S.mode];
+  st.n++; st.cells = null;
+  openMode(S.mode);
+}
+
+// ---------- input ----------
+function hit(e) {
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const m = svg.getScreenCTM(); if (!m) return -1;
+  const p = pt.matrixTransform(m.inverse());
+  if (P.kind === 'regions') {
+    for (let i = 0; i < P.cells.length; i++) {
+      const poly = P.cells[i].poly; let inside = false;
+      for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+        const [xa, ya] = poly[a], [xb, yb] = poly[b];
+        if ((ya > p.y) !== (yb > p.y) && p.x < (xb - xa) * (p.y - ya) / (yb - ya) + xa) inside = !inside;
+      }
+      if (inside) return i;
+    }
+    return -1;
+  }
+  let best = -1, bd = P.hitR;
+  P.nodes.forEach((n, i) => { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+const locked = i => P.kind === 'regions' && (P.num[i] > 0 || (P.given || []).includes(i));
+const isCol = () => P.kind === 'regions' && !!P.ncol;
+const ncol = () => (isCol() ? P.ncol : 1);
+// the value meaning "marked sea": 3 where there are two fill colours, else 2
+const markVal = () => (P.kind === 'threads' ? 3 : ncol() + 1);
+// the island colour of a cell value in Regions (0 if it isn't land)
+const landColour = v => (v >= 1 && v <= ncol() ? v : 0);
+// connected islands of one colour, with the numbers they hold
+function islandsNow() {
+  const N = P.N, compOf = new Int32Array(N).fill(-1), comps = [];
+  for (let s = 0; s < N; s++) {
+    const k = landColour(cells[s]);
+    if (!k || compOf[s] >= 0) continue;
+    const q = [s], clues = []; compOf[s] = comps.length;
+    for (let i = 0; i < q.length; i++) {
+      const c = q[i];
+      if (P.num[c] && (!isCol() || P.col[c] === k)) clues.push(c);
+      for (const d of P.adj[c]) if (landColour(cells[d]) === k && compOf[d] < 0) { compOf[d] = comps.length; q.push(d); }
+    }
+    comps.push({ cells: q, clues, size: q.length, colour: k });
+  }
+  return { compOf, comps };
+}
+function paint(i) {
+  if (drag.seen.has(i) || locked(i)) return;
+  drag.seen.add(i);
+  const cur = cells[i], first = drag.seen.size === 1;
+  if (!first && cur !== drag.from) return;
+  if (cur === drag.target) return;
+  drag.changes.push([i, cur, drag.target]);
+  cells[i] = drag.target;
+  update();
+}
+// Tapping the clue of a 0 thread, or of a thread whose runs already match,
+// crosses out every open bead on that thread.
+function zeroClueAt(e) {
+  if (P.kind !== 'threads') return -1;
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const m = svg.getScreenCTM(); if (!m) return -1;
+  const p = pt.matrixTransform(m.inverse());
+  return P.lines.findIndex(L => (L.clue[0][0] === 0 || D.clueKey(D.lineClue(L, cells)) === D.clueKey(L.clue)) && L.badges.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 16));
+}
+svg.addEventListener('pointerdown', e => {
+  if (won || !P) return;
+  {
+    const j = hit(e);
+    if (j >= 0 && locked(j)) {
+      // tapping a finished island's number marks all its open neighbours as sea
+      if (P.num[j] && !isCol()) {
+        const { comp, comps } = D.islandComps(P, cells.map(v => (v === 1 ? 1 : 0)));
+        const K = comps[comp[j]];
+        if (K.clues.length === 1 && K.size === K.v) {
+          e.preventDefault(); clearHint();
+          const ch = [], seen = new Set();
+          for (const c of K.cells) for (const d of P.adj[c]) if (cells[d] === 0 && !seen.has(d)) { seen.add(d); ch.push([d, 0, markVal()]); cells[d] = markVal(); }
+          if (ch.length) { undo.push(ch); update(); save(); }
+        }
+      }
+      return;
+    }
+  }
+  const z = zeroClueAt(e);
+  if (z >= 0) {
+    e.preventDefault(); clearHint();
+    const ch = [];
+    for (const c of P.lines[z].cells) if (cells[c] === 0) { ch.push([c, 0, 3]); cells[c] = 3; }
+    if (ch.length) { undo.push(ch); update(); save(); }
+    return;
+  }
+  const i = hit(e); if (i < 0) return;
+  e.preventDefault();
+  clearHint();
+  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  // one tap cycles empty → filled → marked → empty; a drag paints the same
+  // change onto every cell that started in the same state as the first
+  drag = { target: (cells[i] + 1) % (P.kind === 'threads' ? 4 : ncol() + 2), from: cells[i], changes: [], seen: new Set() };
+  paint(i);
+});
+svg.addEventListener('pointermove', e => { if (!drag) return; const i = hit(e); if (i >= 0) paint(i); });
+const endDrag = () => {
+  if (!drag) return;
+  if (drag.changes.length) undo.push(drag.changes);
+  drag = null;
+  $('undo').disabled = !undo.length;
+  save();
+};
+svg.addEventListener('pointerup', endDrag);
+svg.addEventListener('pointercancel', endDrag);
+svg.addEventListener('contextmenu', e => e.preventDefault());
+
+$('undo').addEventListener('click', () => {
+  if (won) return;
+  const ch = undo.pop(); if (!ch) return;
+  clearHint();
+  for (let k = ch.length - 1; k >= 0; k--) cells[ch[k][0]] = ch[k][1];
+  update(); save();
+});
+$('next').addEventListener('click', next);
+$('msg').addEventListener('click', hideMsg);
+$('reset').addEventListener('click', () => {
+  if (won) return;
+  const ch = [];
+  cells.forEach((v, i) => { if (v && !locked(i)) ch.push([i, v, 0]); });
+  if (!ch.length) return;
+  endTry(); clearHint();
+  for (const [i] of ch) cells[i] = 0;
+  undo.push(ch);   // one undo brings the whole board back
+  update(); save();
+  setMsg('Cleared. Undo brings it back.', true);
+});
+function endTry() { snap = null; $('app').classList.remove('guessing'); $('trying').hidden = true; }
+$('tryB').addEventListener('click', () => {
+  if (won) return;
+  snap = cells.slice(); snapUndo = undo.length;
+  $('app').classList.add('guessing'); $('trying').hidden = false;
+  setMsg('Guessing: changes show dashed.', true);
+  update();
+});
+$('keep').addEventListener('click', () => { endTry(); update(); save(); });
+$('revert').addEventListener('click', () => {
+  if (!snap) return;
+  for (let i = 0; i < cells.length; i++) cells[i] = snap[i];
+  undo.length = Math.min(undo.length, snapUndo);
+  endTry(); clearHint(); update(); save();
+});
+$('help').addEventListener('click', () => $('msg').classList.contains('show') ? hideMsg() : setMsg(P.variant ? CURVE[P.variant] : MODES[S.mode].rule));
+
+// ---------- hints ----------
+function setMsg(text, isHint) {
+  clearTimeout(msgTimer);
+  const m = $('msg');
+  m.innerHTML = '<span></span><i aria-hidden="true">✕</i>';
+  m.firstChild.textContent = text;
+  m.classList.add('show');
+  msgTimer = setTimeout(() => m.classList.remove('show'), isHint ? 4000 : 7000);
+}
+function hideMsg() { clearTimeout(msgTimer); $('msg').classList.remove('show'); }
+function clearHint() {
+  svg.querySelectorAll('.hint,.wrong').forEach(e => e.classList.remove('hint', 'wrong'));
+  svg.querySelectorAll('.ol').forEach(e => e.remove());
+}
+function outline(i, cls) {
+  const c = P.cells[i];
+  el('path', { class: 'ol ' + cls, d: 'M' + c.poly.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z' }, svg);
+}
+function flag(i, cls) {
+  if (P.kind === 'regions') outline(i, cls); else els.nodes[i].classList.add(cls);
+}
+$('hintB').addEventListener('click', () => {
+  if (won) return;
+  clearHint();
+  const T = P.kind === 'threads', MARK = markVal();
+  const wrong = cells.findIndex((v, i) => v !== 0 && (v === MARK ? P.sol[i] !== 0 : P.sol[i] !== v));
+  if (wrong >= 0) { flag(wrong, 'wrong'); setMsg('This one is wrong.', true); return; }
+  if (isCol()) {
+    const hc = D.hint(P, D.colourDomains(P, cells));
+    if (!hc) { setMsg('The rest stays sea.', true); return; }
+    hc.via.forEach(ci => outline(ci, 'hint'));
+    hc.cells.forEach(([i]) => { if (!hc.via.includes(i)) outline(i, 'hint'); });
+    const nm = d => (d === 1 ? 'sea' : d === 2 ? 'coral' : d === 4 ? 'blue' : d === 8 ? 'green' : '');
+    const res = hc.cells.length === 1 && nm(hc.cells[0][1]) ? 'it’s ' + nm(hc.cells[0][1]) : 'rules out a colour';
+    const whyC = {
+      complete: 'Island complete: neighbours can’t share its colour.',
+      separate: 'That colour would merge or overgrow islands.',
+      coast: 'Only land this sea cell can touch.',
+      inland: 'All sea around it: must be land.',
+      grow: 'Only way this island can grow',
+      corner: 'Would touch the finished island in its colour.',
+      unreachable: 'No number of that colour can reach these.',
+      sea: 'Only way out for this sea pocket',
+      link: 'Only link between sea parts',
+      choke: 'Every way to full size passes here'
+    }[hc.rule] || 'Look here';
+    setMsg(/[.]$/.test(whyC) ? whyC : whyC + ': ' + res + '.', true);
+    return;
+  }
+  const known = cells.map(v => (v === 0 ? -1 : v === MARK ? 0 : v));
+  const h = D.hint(P, known);
+  if (!h) { setMsg('The rest stays empty.', true); return; }
+  const n = h.cells.length, vals = new Set(h.cells.map(c => c[1]));
+  const what = vals.size > 1 ? 'decided' : vals.has(0) ? 'empty' : !T ? 'filled' : vals.has(1) ? 'coral' : 'blue';
+  if (P.kind === 'regions') {
+    h.via.forEach(ci => outline(ci, 'hint'));
+    h.cells.forEach(([i]) => { if (!h.via.includes(i)) outline(i, 'hint'); });
+    const sea = what === 'empty' ? 'sea' : 'island';
+    const why = {
+      complete: 'Island complete: its neighbours are sea.',
+      separate: P.radius ? 'Would merge, overgrow, or not touch its number: sea.' : 'Would merge or overgrow islands: sea.',
+      coast: 'Only island this sea cell can touch.',
+      inland: 'All sea around it: must be island.',
+      grow: 'Only way this island can grow.',
+      corner: 'Touches the island whichever way it finishes: sea.',
+      unreachable: 'No island can reach these: sea.',
+      sea: 'Only way out for this sea pocket.',
+      link: 'Only link between sea parts: sea.',
+      choke: 'Every way to full size passes here.',
+      number: 'Numbered cells are island.'
+    }[h.rule] || ('The outlined cells must be ' + sea + '.');
+    setMsg(why, true);
+  } else {
+    h.via.forEach(li => { els.lines[li].classList.add('hint'); els.clues[li].classList.add('hint'); });
+    h.cells.forEach(([i]) => els.nodes[i].classList.add('hint'));
+    const L = P.lines[h.via[0]];
+    const kind = 'thread';
+    setMsg('This ' + kind + ': ' + (n === 1 ? 'one bead is ' : n + ' beads are ') + what + '.', true);
+  }
+});
+
+// ---------- boot ----------
+function start(d) {
+  let s = d && d.S;
+  if (!valid(s)) { try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; } }
+  S = valid(s) ? s : fresh();
+  S.mode = 'regions';
+  if ((S.gen | 0) < 8) S.m.threads.cells = null; // coloured beads: old boards no longer line up
+  if ((S.gen | 0) < 16) S.m.regions.cells = null; // three-colour curveball
+  S.gen = 16;
+  openMode(S.mode);
+  window.claude?.hot?.snapshot?.(() => ({ S }));
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
